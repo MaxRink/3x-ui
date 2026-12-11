@@ -139,12 +139,14 @@
       "hello": "你好",
       "title": "欢迎",
       "loginAgain": "登录时效已过，请重新登录",
+      "oidcSignIn": "使用 SSO 登录",
       "toasts": {
         "invalidFormData": "数据格式错误",
         "emptyUsername": "请输入用户名",
         "emptyPassword": "请输入密码",
         "wrongUsernameOrPassword": "用户名、密码或双重验证码无效。",
-        "successLogin": "您已成功登录您的账户。"
+        "successLogin": "您已成功登录您的账户。",
+        "oidcFailed": "SSO 登录失败。请重试或使用本地登录。"
       }
     },
     "index": {

@@ -139,12 +139,14 @@
       "hello": "Hello",
       "title": "Welcome",
       "loginAgain": "Your session has expired, please log in again",
+      "oidcSignIn": "Sign in with SSO",
       "toasts": {
         "invalidFormData": "The input data format is invalid.",
         "emptyUsername": "Username is required",
         "emptyPassword": "Password is required",
         "wrongUsernameOrPassword": "Invalid username or password or two-factor code.",
-        "successLogin": "You have successfully logged into your account."
+        "successLogin": "You have successfully logged into your account.",
+        "oidcFailed": "SSO sign-in failed. Try again or use the local login."
       }
     },
     "index": {

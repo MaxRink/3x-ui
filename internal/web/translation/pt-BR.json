@@ -139,12 +139,14 @@
       "hello": "Olá",
       "title": "Bem-vindo",
       "loginAgain": "Sua sessão expirou, faça login novamente",
+      "oidcSignIn": "Entrar com SSO",
       "toasts": {
         "invalidFormData": "O formato dos dados de entrada é inválido.",
         "emptyUsername": "Nome de usuário é obrigatório",
         "emptyPassword": "Senha é obrigatória",
         "wrongUsernameOrPassword": "Nome de usuário, senha ou código de dois fatores inválido.",
-        "successLogin": "Você entrou na sua conta com sucesso."
+        "successLogin": "Você entrou na sua conta com sucesso.",
+        "oidcFailed": "Falha no login com SSO. Tente novamente ou use o login local."
       }
     },
     "index": {

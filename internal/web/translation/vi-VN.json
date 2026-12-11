@@ -139,12 +139,14 @@
       "hello": "Xin chào",
       "title": "Chào mừng",
       "loginAgain": "Thời hạn đăng nhập đã hết. Vui lòng đăng nhập lại.",
+      "oidcSignIn": "Đăng nhập bằng SSO",
       "toasts": {
         "invalidFormData": "Dạng dữ liệu nhập không hợp lệ.",
         "emptyUsername": "Vui lòng nhập tên người dùng.",
         "emptyPassword": "Vui lòng nhập mật khẩu.",
         "wrongUsernameOrPassword": "Tên người dùng, mật khẩu hoặc mã xác thực hai yếu tố không hợp lệ.",
-        "successLogin": "Bạn đã đăng nhập vào tài khoản thành công."
+        "successLogin": "Bạn đã đăng nhập vào tài khoản thành công.",
+        "oidcFailed": "Đăng nhập SSO thất bại. Hãy thử lại hoặc dùng đăng nhập cục bộ."
       }
     },
     "index": {

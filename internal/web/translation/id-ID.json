@@ -139,12 +139,14 @@
       "hello": "Halo",
       "title": "Selamat Datang",
       "loginAgain": "Sesi Anda telah berakhir, harap masuk kembali",
+      "oidcSignIn": "Masuk dengan SSO",
       "toasts": {
         "invalidFormData": "Format data input tidak valid.",
         "emptyUsername": "Nama Pengguna diperlukan",
         "emptyPassword": "Kata Sandi diperlukan",
         "wrongUsernameOrPassword": "Username, kata sandi, atau kode dua faktor tidak valid.",
-        "successLogin": "Anda telah berhasil masuk ke akun Anda."
+        "successLogin": "Anda telah berhasil masuk ke akun Anda.",
+        "oidcFailed": "Masuk dengan SSO gagal. Coba lagi atau gunakan login lokal."
       }
     },
     "index": {
