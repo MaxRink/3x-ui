@@ -131,6 +131,9 @@ func serveDistPage(c *gin.Context, status int, name string) {
 		nonceAttr = ` nonce="` + htmlpkg.EscapeString(nonce) + `"`
 	}
 	script := `<script data-cfasync="false"` + nonceAttr + `>window.X_UI_BASE_PATH=` + marshalJSString(basePath)
+	if mode := c.GetString(oidcLoginModeKey); mode != "" {
+		script += `;window.X_UI_OIDC=` + marshalJSString(mode)
+	}
 	if name != "login.html" {
 		script += `;window.X_UI_CUR_VER=` + marshalJSString(config.GetPanelVersion())
 		script += `;window.X_UI_DB_TYPE=` + marshalJSString(config.GetDBKind())
