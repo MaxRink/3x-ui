@@ -139,12 +139,14 @@
       "hello": "Dobrý deň",
       "title": "Vitajte",
       "loginAgain": "Platnosť prihlásenia vypršala. Prihláste sa znova.",
+      "oidcSignIn": "Prihlásiť sa cez SSO",
       "toasts": {
         "invalidFormData": "Zadané údaje majú neplatný formát.",
         "emptyUsername": "Zadajte používateľské meno",
         "emptyPassword": "Zadajte heslo",
         "wrongUsernameOrPassword": "Nesprávne používateľské meno, heslo alebo kód dvojfaktorového overenia.",
-        "successLogin": "Úspešne ste sa prihlásili."
+        "successLogin": "Úspešne ste sa prihlásili.",
+        "oidcFailed": "Prihlásenie cez SSO zlyhalo. Skúste to znova alebo použite lokálne prihlásenie."
       }
     },
     "index": {

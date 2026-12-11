@@ -139,12 +139,14 @@
       "hello": "Merhaba",
       "title": "Hoş Geldiniz",
       "loginAgain": "Oturum süreniz doldu, lütfen tekrar giriş yapın.",
+      "oidcSignIn": "SSO ile giriş yap",
       "toasts": {
         "invalidFormData": "Veri formatı geçersiz.",
         "emptyUsername": "Kullanıcı adı zorunludur",
         "emptyPassword": "Şifre zorunludur",
         "wrongUsernameOrPassword": "Geçersiz kullanıcı adı, şifre veya iki adımlı doğrulama kodu.",
-        "successLogin": "Hesabınıza başarıyla giriş yaptınız."
+        "successLogin": "Hesabınıza başarıyla giriş yaptınız.",
+        "oidcFailed": "SSO girişi başarısız oldu. Tekrar deneyin veya yerel girişi kullanın."
       }
     },
     "index": {

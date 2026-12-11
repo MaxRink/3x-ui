@@ -16,6 +16,7 @@ import {
   DesktopOutlined,
   KeyOutlined,
   LockOutlined,
+  LoginOutlined,
   MoonFilled,
   MoonOutlined,
   SunOutlined,
@@ -37,6 +38,10 @@ const HEADLINE_INTERVAL_MS = 2000;
 type LoginForm = LoginFormValues;
 
 const basePath = window.X_UI_BASE_PATH || '';
+const oidcMode = window.X_UI_OIDC;
+// "?local" brings the password form back when only SSO is offered (break-glass).
+const showPasswordForm =
+  oidcMode !== 'only' || new URLSearchParams(window.location.search).has('local');
 
 export default function LoginPage() {
   const { t } = useTranslation();
@@ -46,6 +51,12 @@ export default function LoginPage() {
   useEffect(() => {
     setMessageInstance(messageApi);
   }, [messageApi]);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('oidc_error')) {
+      messageApi.error(t('pages.login.toasts.oidcFailed'));
+    }
+  }, [messageApi, t]);
 
   const [fetched, setFetched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -190,10 +201,24 @@ export default function LoginPage() {
                   <b key={headlineIndex}>{headlineWords[headlineIndex]}</b>
                 </h2>
 
+                {oidcMode && (
+                  <Button
+                    type={showPasswordForm ? 'default' : 'primary'}
+                    size="large"
+                    block
+                    icon={<LoginOutlined aria-hidden />}
+                    href={basePath + 'login/oidc'}
+                    className="login-oidc"
+                  >
+                    {t('pages.login.oidcSignIn')}
+                  </Button>
+                )}
+
                 <FormProvider {...methods}>
                   <Form
                     layout="vertical"
                     className="login-form"
+                    hidden={!showPasswordForm}
                     onFinish={methods.handleSubmit(onSubmit)}
                   >
                     <FormField

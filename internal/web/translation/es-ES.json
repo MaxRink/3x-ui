@@ -139,12 +139,14 @@
       "hello": "Hola",
       "title": "Bienvenido",
       "loginAgain": "El límite de tiempo de inicio de sesión ha expirado. Por favor, inicia sesión nuevamente.",
+      "oidcSignIn": "Iniciar sesión con SSO",
       "toasts": {
         "invalidFormData": "El formato de los datos de entrada es inválido.",
         "emptyUsername": "Por favor ingresa el nombre de usuario.",
         "emptyPassword": "Por favor ingresa la contraseña.",
         "wrongUsernameOrPassword": "Nombre de usuario, contraseña o código de dos factores incorrecto.",
-        "successLogin": "Has iniciado sesión en tu cuenta correctamente."
+        "successLogin": "Has iniciado sesión en tu cuenta correctamente.",
+        "oidcFailed": "El inicio de sesión con SSO falló. Inténtalo de nuevo o usa el acceso local."
       }
     },
     "index": {

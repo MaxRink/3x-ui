@@ -415,3 +415,7 @@
 .login-sponsor {
   margin-top: 20px;
 }
+
+.login-oidc {
+  margin-bottom: 16px;
+}
