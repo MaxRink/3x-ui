@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -148,6 +149,40 @@ func TestOIDCCallbackWithoutStartedFlowIsRefused(t *testing.T) {
 	}
 	if w := r.get("/whoami"); w.Code != http.StatusUnauthorized {
 		t.Fatalf("whoami = %d; want 401", w.Code)
+	}
+}
+
+func TestOIDCCallbackInvalidFlowDoesNotBlockLogin(t *testing.T) {
+	for _, withFlow := range []bool{false, true} {
+		t.Run(fmt.Sprintf("withFlow=%t", withFlow), func(t *testing.T) {
+			r := newOIDCLoginRig(t)
+			for range loginLimitMaxFailures {
+				if withFlow {
+					r.start()
+				} else {
+					r.cookies = nil
+				}
+				r.get("/" + panel.OIDCCallbackPath + "?code=good-code&state=forged")
+			}
+			state := r.start()
+			w := r.get("/" + panel.OIDCCallbackPath + "?code=good-code&state=" + url.QueryEscape(state))
+			if w.Header().Get("Location") != "/panel/" {
+				t.Fatalf("valid login after unsolicited callbacks = %d %q", w.Code, w.Header().Get("Location"))
+			}
+		})
+	}
+}
+
+func TestOIDCCallbackValidFlowFailuresStillBlockLogin(t *testing.T) {
+	r := newOIDCLoginRig(t)
+	for range loginLimitMaxFailures {
+		state := r.start()
+		r.get("/" + panel.OIDCCallbackPath + "?code=bad-code&state=" + url.QueryEscape(state))
+	}
+	state := r.start()
+	w := r.get("/" + panel.OIDCCallbackPath + "?code=good-code&state=" + url.QueryEscape(state))
+	if !strings.Contains(w.Header().Get("Location"), "oidc_error=1") {
+		t.Fatalf("valid login after failed attempts = %d %q; want rate limit", w.Code, w.Header().Get("Location"))
 	}
 }
 

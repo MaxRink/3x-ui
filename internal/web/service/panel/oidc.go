@@ -15,6 +15,7 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
+	"golang.org/x/sync/singleflight"
 )
 
 // OIDCCallbackPath is the panel route the provider redirects back to, below the base path.
@@ -109,8 +110,9 @@ type OIDCService struct {
 	client *http.Client
 	now    func() time.Time
 
-	mu       sync.Mutex
-	provider *oidc.Provider
+	mu        sync.Mutex
+	provider  *oidc.Provider
+	discovery singleflight.Group
 	// usedStates maps each redeemed state to its expiry: the session cookie alone cannot forget a flow.
 	usedStates map[string]int64
 }
@@ -125,10 +127,46 @@ func (s *OIDCService) HidePasswordLogin() bool { return s.cfg.HidePasswordLogin 
 // discover caches the provider after the first successful discovery and retries after failures.
 func (s *OIDCService) discover(ctx context.Context) (*oidc.Provider, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.provider != nil {
-		return s.provider, nil
+	p := s.provider
+	s.mu.Unlock()
+	if p != nil {
+		return p, nil
 	}
+	result := s.discovery.DoChan("provider", func() (any, error) {
+		s.mu.Lock()
+		p := s.provider
+		s.mu.Unlock()
+		if p != nil {
+			return p, nil
+		}
+		timeout := 10 * time.Second
+		if s.client != nil && s.client.Timeout > 0 {
+			timeout = s.client.Timeout
+		}
+		// One canceled browser must not cancel discovery for other waiters.
+		discoveryCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+		defer cancel()
+		p, err := s.discoverProvider(discoveryCtx)
+		if err != nil {
+			return nil, err
+		}
+		s.mu.Lock()
+		s.provider = p
+		s.mu.Unlock()
+		return p, nil
+	})
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case r := <-result:
+		if r.Err != nil {
+			return nil, r.Err
+		}
+		return r.Val.(*oidc.Provider), nil
+	}
+}
+
+func (s *OIDCService) discoverProvider(ctx context.Context) (*oidc.Provider, error) {
 	p, err := oidc.NewProvider(oidc.ClientContext(ctx, s.client), s.cfg.Issuer)
 	if err != nil {
 		return nil, fmt.Errorf("oidc: discovery: %w", err)
@@ -144,7 +182,6 @@ func (s *OIDCService) discover(ctx context.Context) (*oidc.Provider, error) {
 			return nil, err
 		}
 	}
-	s.provider = p
 	return p, nil
 }
 
@@ -174,16 +211,24 @@ func (s *OIDCService) Start(ctx context.Context) (string, OIDCFlow, error) {
 	return authURL, flow, nil
 }
 
-// Finish redeems the code and returns the ID token subject once the token and the group check pass.
-func (s *OIDCService) Finish(ctx context.Context, flow OIDCFlow, state, code string) (string, error) {
+// ValidateFlow checks that the callback belongs to the current session.
+func (s *OIDCService) ValidateFlow(flow OIDCFlow, state string) error {
 	if flow.State == "" || flow.Nonce == "" || flow.Verifier == "" {
-		return "", errors.New("oidc: no sign-in in progress in this session")
+		return errors.New("oidc: no sign-in in progress in this session")
 	}
 	if !constantTimeEqual(state, flow.State) {
-		return "", errors.New("oidc: state mismatch")
+		return errors.New("oidc: state mismatch")
 	}
 	if s.now().Unix() > flow.Expires {
-		return "", errors.New("oidc: sign-in took too long")
+		return errors.New("oidc: sign-in took too long")
+	}
+	return nil
+}
+
+// Finish redeems the code and returns the ID token subject once the token and the group check pass.
+func (s *OIDCService) Finish(ctx context.Context, flow OIDCFlow, state, code string) (string, error) {
+	if err := s.ValidateFlow(flow, state); err != nil {
+		return "", err
 	}
 	if code == "" {
 		return "", errors.New("oidc: provider returned no code")
