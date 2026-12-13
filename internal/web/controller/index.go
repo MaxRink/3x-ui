@@ -235,6 +235,11 @@ func (a *IndexController) oidcCallback(c *gin.Context) {
 		return
 	}
 
+	if err := a.oidc.ValidateFlow(flow, c.Query("state")); err != nil {
+		a.oidcFail(c, err)
+		return
+	}
+
 	remoteIP := getRemoteIp(c)
 	timeStr := time.Now().Format("2006-01-02 15:04:05")
 	if blockedUntil, ok := defaultLoginLimiter.allow(remoteIP, oidcLimiterUser); !ok {

@@ -224,6 +224,29 @@ export const sections: readonly Section[] = [
         errorResponse: '{\n  "success": false,\n  "msg": "Wrong username or password"\n}',
       },
       {
+        method: 'GET',
+        path: '/login/oidc',
+        summary: 'Start an OIDC sign-in when OIDC is configured; redirects to the provider.',
+        security: [],
+        responses: { '302': { description: 'Redirect to the provider or the login error page.' } },
+      },
+      {
+        method: 'GET',
+        path: '/login/oidc/callback',
+        summary: 'Complete an OIDC sign-in when OIDC is configured.',
+        params: [
+          {
+            name: 'code',
+            in: 'query',
+            type: 'string',
+            desc: 'Authorization code from the provider.',
+          },
+          { name: 'state', in: 'query', type: 'string', desc: 'Session-bound OIDC state.' },
+        ],
+        security: [],
+        responses: { '302': { description: 'Redirect to the panel or the login error page.' } },
+      },
+      {
         method: 'POST',
         path: '/logout',
         summary: 'Clear the session cookie. Requires the CSRF header for browser sessions.',

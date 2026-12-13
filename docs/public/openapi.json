@@ -6526,6 +6526,56 @@
         }
       }
     },
+    "/login/oidc": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Start an OIDC sign-in when OIDC is configured; redirects to the provider.",
+        "operationId": "get_login_oidc",
+        "responses": {
+          "302": {
+            "description": "Redirect to the provider or the login error page."
+          }
+        },
+        "security": []
+      }
+    },
+    "/login/oidc/callback": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Complete an OIDC sign-in when OIDC is configured.",
+        "operationId": "get_login_oidc_callback",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": true,
+            "description": "Authorization code from the provider.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "description": "Session-bound OIDC state.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirect to the panel or the login error page."
+          }
+        },
+        "security": []
+      }
+    },
     "/logout": {
       "post": {
         "tags": [
