@@ -32,6 +32,8 @@ server, which this engine does not serve.
 
 var contractExtraRoutes = map[string]bool{
 	"POST /login":              true,
+	"GET /login/oidc":          true,
+	"GET /login/oidc/callback": true,
 	"POST /logout":             true,
 	"GET /csrf-token":          true,
 	"GET /sponsors":            true,
@@ -113,8 +115,26 @@ func documentedContractRoutes(t *testing.T) map[string]bool {
 }
 
 func TestRouteRegistryContract(t *testing.T) {
+	secret := filepath.Join(t.TempDir(), "oidc-secret")
+	if err := os.WriteFile(secret, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XUI_OIDC_ISSUER", "https://issuer.example")
+	t.Setenv("XUI_OIDC_CLIENT_ID", "client")
+	t.Setenv("XUI_OIDC_CLIENT_SECRET_FILE", secret)
+	t.Setenv("XUI_OIDC_REDIRECT_URL", "https://panel.example/login/oidc/callback")
+	t.Setenv("XUI_OIDC_ALLOWED_GROUPS", "admins")
 	registered := registeredContractRoutes(t)
 	documented := documentedContractRoutes(t)
+
+	for _, route := range []string{"GET /login/oidc", "GET /login/oidc/callback"} {
+		if !inContractScope("GET", strings.TrimPrefix(route, "GET ")) {
+			t.Errorf("%s is outside route contract scope", route)
+		}
+		if !registered[route] || !documented[route] {
+			t.Errorf("%s registered=%v documented=%v", route, registered[route], documented[route])
+		}
+	}
 
 	t.Run("every API route is documented", func(t *testing.T) {
 		var missing []string

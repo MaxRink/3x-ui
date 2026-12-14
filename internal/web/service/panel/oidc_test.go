@@ -7,12 +7,16 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -166,14 +170,157 @@ func TestOIDCFinishRejects(t *testing.T) {
 }
 
 func TestOIDCDiscoveryRejectsPlainHTTPEndpoints(t *testing.T) {
-	f := newFakeIssuer(t)
-	s := f.service()
-	plain := httptest.NewServer(f.srv.Config.Handler)
+	var issuer string
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"issuer": issuer, "authorization_endpoint": issuer + "/auth",
+			"token_endpoint": issuer + "/token", "jwks_uri": issuer + "/keys",
+		})
+	}))
 	t.Cleanup(plain.Close)
-	s.cfg.Issuer = plain.URL
-	s.client = plain.Client()
-	if _, _, err := s.Start(context.Background()); err == nil || !strings.Contains(err.Error(), "https") {
+	issuer = plain.URL
+	s := NewOIDCService(OIDCConfig{Issuer: issuer}, plain.Client())
+	if _, _, err := s.Start(context.Background()); err == nil || err.Error() != "oidc: provider endpoint must be an absolute https URL" {
 		t.Fatalf("Start over http = %v; want an https error", err)
+	}
+}
+
+func TestOIDCDiscoveryWaiterCancellation(t *testing.T) {
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if requests.Add(1) == 1 {
+			close(entered)
+		}
+		<-release
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	}))
+	defer func() { close(release); server.Close() }()
+	s := NewOIDCService(OIDCConfig{Issuer: server.URL}, server.Client())
+	done := make(chan error, 1)
+	go func() { _, err := s.discover(context.Background()); done <- err }()
+	<-entered
+	ctx, cancel := context.WithCancel(context.Background())
+	waiter := make(chan error, 1)
+	go func() { _, err := s.discover(ctx); waiter <- err }()
+	cancel()
+	select {
+	case err := <-waiter:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("waiter error = %v; want canceled", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("canceled discovery waiter remained blocked")
+	}
+	if requests.Load() != 1 {
+		t.Fatalf("requests = %d; want one in-flight request", requests.Load())
+	}
+}
+
+func TestOIDCDiscoveryLeaderCancellationDoesNotFailWaiters(t *testing.T) {
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	var requests atomic.Int32
+	var issuer string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if requests.Add(1) == 1 {
+			close(entered)
+		}
+		<-release
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"issuer": issuer, "authorization_endpoint": "https://provider.example/auth",
+			"token_endpoint": "https://provider.example/token", "jwks_uri": "https://provider.example/keys",
+		})
+	}))
+	defer func() { releaseOnce.Do(func() { close(release) }); server.Close() }()
+	issuer = server.URL
+	s := NewOIDCService(OIDCConfig{Issuer: issuer}, server.Client())
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	leader := make(chan error, 1)
+	go func() { _, err := s.discover(ctx); leader <- err }()
+	<-entered
+	waiterCtx := &observedContext{Context: context.Background(), ready: make(chan struct{})}
+	waiter := make(chan error, 1)
+	go func() { _, err := s.discover(waiterCtx); waiter <- err }()
+	<-waiterCtx.ready
+	cancel()
+	if err := <-leader; !errors.Is(err, context.Canceled) {
+		t.Fatalf("leader error = %v; want canceled", err)
+	}
+	releaseOnce.Do(func() { close(release) })
+	if err := <-waiter; err != nil {
+		t.Fatalf("live waiter failed after leader canceled: %v", err)
+	}
+	if got := requests.Load(); got != 1 {
+		t.Fatalf("requests = %d; want one shared request", got)
+	}
+}
+
+type observedContext struct {
+	context.Context
+	ready chan struct{}
+	once  sync.Once
+}
+
+func (c *observedContext) Done() <-chan struct{} {
+	c.once.Do(func() { close(c.ready) })
+	return c.Context.Done()
+}
+
+func TestOIDCDiscoverySharesConcurrentResult(t *testing.T) {
+	for _, success := range []bool{false, true} {
+		t.Run(fmt.Sprintf("success=%t", success), func(t *testing.T) {
+			entered := make(chan struct{})
+			release := make(chan struct{})
+			var releaseOnce sync.Once
+			var requests atomic.Int32
+			var issuer string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if requests.Add(1) == 1 {
+					close(entered)
+				}
+				<-release
+				if !success {
+					http.Error(w, "unavailable", http.StatusServiceUnavailable)
+					return
+				}
+				_ = json.NewEncoder(w).Encode(map[string]string{
+					"issuer": issuer, "authorization_endpoint": "https://provider.example/auth",
+					"token_endpoint": "https://provider.example/token", "jwks_uri": "https://provider.example/keys",
+				})
+			}))
+			defer func() { releaseOnce.Do(func() { close(release) }); server.Close() }()
+			issuer = server.URL
+			s := NewOIDCService(OIDCConfig{Issuer: issuer}, server.Client())
+			results := make(chan error, 3)
+			go func() { _, err := s.discover(context.Background()); results <- err }()
+			<-entered
+			for range 2 {
+				ctx := &observedContext{Context: context.Background(), ready: make(chan struct{})}
+				go func() { _, err := s.discover(ctx); results <- err }()
+				<-ctx.ready
+			}
+			releaseOnce.Do(func() { close(release) })
+			for range 3 {
+				if err := <-results; (err == nil) != success {
+					t.Fatalf("discovery error = %v; success=%t", err, success)
+				}
+			}
+			if got := requests.Load(); got != 1 {
+				t.Fatalf("concurrent discovery requests = %d; want 1", got)
+			}
+			_, _ = s.discover(context.Background())
+			want := int32(2)
+			if success {
+				want = 1
+			}
+			if got := requests.Load(); got != want {
+				t.Fatalf("requests after retry = %d; want %d", got, want)
+			}
+		})
 	}
 }
 

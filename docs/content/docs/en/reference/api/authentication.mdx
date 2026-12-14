@@ -14,6 +14,12 @@ _openapi:
         Required before any cookie-based API call.
       url: '#authenticate-with-username--password-and-receive-a-session-cookie-required-before-any-cookie-based-api-call'
     - depth: 2
+      title: Start an OIDC sign-in when OIDC is configured; redirects to the provider.
+      url: '#start-an-oidc-sign-in-when-oidc-is-configured-redirects-to-the-provider'
+    - depth: 2
+      title: Complete an OIDC sign-in when OIDC is configured.
+      url: '#complete-an-oidc-sign-in-when-oidc-is-configured'
+    - depth: 2
       title: Clear the session cookie. Requires the CSRF header for browser sessions.
       url: '#clear-the-session-cookie-requires-the-csrf-header-for-browser-sessions'
     - depth: 2
@@ -37,6 +43,11 @@ _openapi:
       - content: Authenticate with username + password and receive a session cookie.
           Required before any cookie-based API call.
         id: authenticate-with-username--password-and-receive-a-session-cookie-required-before-any-cookie-based-api-call
+      - content: Start an OIDC sign-in when OIDC is configured; redirects to the
+          provider.
+        id: start-an-oidc-sign-in-when-oidc-is-configured-redirects-to-the-provider
+      - content: Complete an OIDC sign-in when OIDC is configured.
+        id: complete-an-oidc-sign-in-when-oidc-is-configured
       - content: Clear the session cookie. Requires the CSRF header for browser
           sessions.
         id: clear-the-session-cookie-requires-the-csrf-header-for-browser-sessions
@@ -63,7 +74,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/login","method":"post"},{"path":"/logout","method":"post"},{"path":"/csrf-token","method":"get"},{"path":"/sponsors","method":"get"},{"path":"/getTwoFactorEnable","method":"post"}]} showTitle />
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/login","method":"post"},{"path":"/login/oidc","method":"get"},{"path":"/login/oidc/callback","method":"get"},{"path":"/logout","method":"post"},{"path":"/csrf-token","method":"get"},{"path":"/sponsors","method":"get"},{"path":"/getTwoFactorEnable","method":"post"}]} showTitle />
     </>
   );
 }
